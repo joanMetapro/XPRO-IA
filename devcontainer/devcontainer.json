@@ -1,0 +1,17 @@
+{
+  "name": "Taller MCP",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "postCreateCommand": "pip install --user -r requirements.txt",
+  "containerEnv": { "TZ": "Europe/Madrid" },
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "Servidor MCP + panel", "onAutoForward": "notify" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python"],
+      "settings": { "workbench.startupEditor": "readme" }
+    },
+    "codespaces": { "openFiles": ["README.md", "server.py"] }
+  }
+}
