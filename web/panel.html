@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi servidor MCP · Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+  /* ✏️ Cambia estos colores para personalizar tu web */
+  :root {
+    --fondo: #03050F;
+    --texto: #F1EFFF;
+    --suave: #C9CCE8;
+    --acento: #7C8CFF;
+    --degradado: linear-gradient(100deg, #9FDBFF 0%, var(--acento) 55%, #B49BFF 100%);
+    --borde: rgba(159, 200, 255, .16);
+    --tarjeta: rgba(13, 20, 52, .72);
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--texto);
+    font: 16px/1.55 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(ellipse 70% 50% at 80% 0%, rgba(124, 110, 255, .25), transparent 70%),
+      linear-gradient(rgba(159, 184, 255, .06) 1px, transparent 1px) 0 0 / 44px 44px,
+      linear-gradient(90deg, rgba(159, 184, 255, .06) 1px, transparent 1px) 0 0 / 44px 44px,
+      var(--fondo);
+  }
+  main { max-width: 1140px; margin: 0 auto; padding: 36px max(5vw, 16px) 64px; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  h1 { font: 800 clamp(30px, 4.4vw, 44px)/1.1 Sora, system-ui, sans-serif; letter-spacing: -.02em; margin: 0; }
+  .g { background: var(--degradado); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .vivo { display: inline-flex; align-items: center; gap: 9px; font: 700 12px/1 Sora, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #9FDBFF; border: 1px solid var(--borde); background: rgba(20, 32, 80, .55); border-radius: 99px; padding: 9px 14px; }
+  .vivo::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #9FDBFF; box-shadow: 0 0 0 4px rgba(159, 219, 255, .18), 0 0 12px #9FDBFF; animation: latido 2.4s ease-in-out infinite; }
+  .vivo.caido { color: #FF9DB0; }
+  .vivo.caido::before { background: #FF9DB0; box-shadow: none; animation: none; }
+  @keyframes latido { 50% { opacity: .35; } }
+  p.sub { color: var(--suave); margin: 12px 0 28px; font-size: 17px; max-width: 62ch; }
+  .url { display: flex; gap: 12px; align-items: center; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 18px; padding: 14px 14px 14px 20px; margin-bottom: 24px; flex-wrap: wrap; }
+  .url span { color: var(--suave); font-size: 14px; }
+  .url code { font: 15px "JetBrains Mono", ui-monospace, monospace; color: #9FDBFF; word-break: break-all; flex: 1; }
+  button { font: 800 13px/1 Sora, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #020617; background: var(--degradado); border: 0; border-radius: 99px; padding: 13px 20px; cursor: pointer; box-shadow: 0 10px 26px rgba(124, 140, 255, .35); }
+  button:focus-visible { outline: 2px solid #9FDBFF; outline-offset: 3px; }
+  .rejilla { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px; }
+  @media (max-width: 800px) { .rejilla { grid-template-columns: minmax(0, 1fr); } .url { flex-direction: column; align-items: stretch; } }
+  section { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 20px; padding: 22px 24px; }
+  section h2 { font: 800 19px/1.2 Sora, sans-serif; letter-spacing: -.01em; margin: 0 0 16px; }
+  .item { border-top: 1px solid var(--borde); padding: 12px 0; }
+  .item:first-of-type { border-top: 0; padding-top: 0; }
+  .nombre { font: 14px "JetBrains Mono", ui-monospace, monospace; color: #B49BFF; overflow-wrap: anywhere; }
+  .desc, .hora { color: var(--suave); font-size: 13px; }
+  .resultado { margin-top: 4px; }
+  .vacio { color: var(--suave); font-style: italic; font-size: 14px; }
+  .nuevo { animation: destello 1.6s ease-out; }
+  @keyframes destello { from { background: rgba(124, 140, 255, .28); } to { background: transparent; } }
+  @media (prefers-reduced-motion: reduce) { .nuevo, .vivo::before { animation: none; } }
+  .col { display: flex; flex-direction: column; gap: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Mi servidor <span class="g">MCP</span></h1>
+    <span class="vivo" id="vivo">en directo</span>
+  </header>
+  <p class="sub">Esta web y tu servidor MCP viven en el mismo sitio. Cuando Claude use tus herramientas, lo verás aquí al momento.</p>
+
+  <div class="url">
+    <span>URL para conectar en Claude:</span>
+    <code id="urlmcp"></code>
+    <button id="copiar">Copiar</button>
+  </div>
+
+  <div class="rejilla">
+    <div class="col">
+      <section>
+        <h2>Herramientas</h2>
+        <div id="herramientas"><p class="vacio">Cargando…</p></div>
+      </section>
+      <section>
+        <h2>Notas de Claude</h2>
+        <div id="notas"><p class="vacio">Pídele a Claude: «apunta en mi panel que…»</p></div>
+      </section>
+    </div>
+    <section>
+      <h2>Lo que Claude está haciendo</h2>
+      <div id="llamadas"><p class="vacio">Aún no ha llamado a ninguna herramienta.</p></div>
+    </section>
+  </div>
+</main>
+
+<script>
+  const urlMcp = location.origin + "/mcp";
+  document.getElementById("urlmcp").textContent = urlMcp;
+  document.getElementById("copiar").onclick = async (e) => {
+    await navigator.clipboard.writeText(urlMcp);
+    e.target.textContent = "¡Copiada!";
+    setTimeout(() => (e.target.textContent = "Copiar"), 1500);
+  };
+
+  // Crea un elemento con texto (textContent: nunca interpreta HTML que venga de fuera).
+  function el(tag, clase, texto) {
+    const n = document.createElement(tag);
+    if (clase) n.className = clase;
+    if (texto !== undefined) n.textContent = texto;
+    return n;
+  }
+
+  function pintar(id, lista, vacio, dibujar) {
+    const caja = document.getElementById(id);
+    if (!lista.length) { caja.replaceChildren(el("p", "vacio", vacio)); return; }
+    caja.replaceChildren(...lista.map(dibujar));
+  }
+
+  let ultimaLlamada = null, ultimaNota = null;
+
+  async function refrescar() {
+    try {
+      const r = await fetch("/api/estado", { cache: "no-store" });
+      const d = await r.json();
+      document.getElementById("vivo").className = "vivo";
+      document.getElementById("vivo").textContent = "en directo";
+
+      pintar("herramientas", d.herramientas, "Ninguna todavía.", (h) => {
+        const i = el("div", "item");
+        i.append(el("div", "nombre", h.nombre), el("div", "desc", h.descripcion || ""));
+        return i;
+      });
+
+      const claveLlamada = d.llamadas[0] && d.llamadas[0].hora + d.llamadas[0].resultado;
+      pintar("llamadas", d.llamadas, "Aún no ha llamado a ninguna herramienta.", (c, n) => {
+        const i = el("div", "item" + (n === 0 && claveLlamada !== ultimaLlamada && ultimaLlamada !== null ? " nuevo" : ""));
+        const args = Object.keys(c.entrada).length ? " " + JSON.stringify(c.entrada) : "";
+        i.append(el("div", "hora", c.hora), el("div", "nombre", c.herramienta + args), el("div", "resultado", c.resultado));
+        return i;
+      });
+      ultimaLlamada = claveLlamada || "";
+
+      const claveNota = d.notas[0] && d.notas[0].hora + d.notas[0].texto;
+      pintar("notas", d.notas, "Pídele a Claude: «apunta en mi panel que…»", (nota, n) => {
+        const i = el("div", "item" + (n === 0 && claveNota !== ultimaNota && ultimaNota !== null ? " nuevo" : ""));
+        i.append(el("div", "hora", nota.hora), el("div", "resultado", nota.texto));
+        return i;
+      });
+      ultimaNota = claveNota || "";
+    } catch {
+      document.getElementById("vivo").className = "vivo caido";
+      document.getElementById("vivo").textContent = "servidor apagado";
+    }
+  }
+
+  refrescar();
+  setInterval(refrescar, 2000);
+</script>
+</body>
+</html>
