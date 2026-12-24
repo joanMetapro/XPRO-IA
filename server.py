@@ -1,19 +1,25 @@
 """
-Tu primer servidor MCP  +  un panel web en el mismo sitio.
+Tu primer servidor MCP  +  tus webs, todo en el mismo sitio.
 
-  - /mcp  -> el servidor MCP (lo que conectas a Claude)
-  - /     -> un panel web que ve cualquiera con el enlace
+  - /mcp         -> el servidor MCP (lo que conectas a Claude)
+  - /            -> el panel web: lo que hace Claude, en directo
+  - /web/...     -> cualquier página que pongas en la carpeta web/
 
 Arrancar:   python server.py
+Se reinicia solo cada vez que guardas un cambio en un .py (no hace falta Ctrl+C).
 """
 
+import json
 import os
 from datetime import datetime
+from pathlib import Path
 
 import httpx
+import uvicorn
 from mcp.server.mcpserver import MCPServer
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse
+from starlette.staticfiles import StaticFiles
 
 PUERTO = 8000
 
@@ -22,9 +28,19 @@ mcp = MCPServer(
     instructions="Servidor de prueba del taller: precios cripto, índice de miedo y codicia y notas en un panel web.",
 )
 
+CARPETA = Path(__file__).resolve().parent
+WEB = CARPETA / "web"
+
 # Lo que se enseña en el panel web: últimas llamadas de Claude y notas guardadas.
-llamadas: list[dict] = []
-notas: list[dict] = []
+# Se guarda en .estado.json para que no se pierda cuando el servidor se reinicia.
+ESTADO = CARPETA / ".estado.json"
+_guardado = json.loads(ESTADO.read_text()) if ESTADO.exists() else {}
+llamadas: list[dict] = _guardado.get("llamadas", [])
+notas: list[dict] = _guardado.get("notas", [])
+
+
+def guardar_estado() -> None:
+    ESTADO.write_text(json.dumps({"llamadas": llamadas, "notas": notas}, ensure_ascii=False))
 
 
 def apuntar(herramienta: str, entrada: dict, resultado: str) -> None:
@@ -36,6 +52,7 @@ def apuntar(herramienta: str, entrada: dict, resultado: str) -> None:
         "resultado": resultado,
     })
     del llamadas[30:]
+    guardar_estado()
 
 
 # ─────────────────────────── HERRAMIENTAS ───────────────────────────
@@ -76,41 +93,39 @@ async def miedo_y_codicia() -> str:
 def guardar_nota(texto: str) -> str:
     """Guarda una nota en el panel web del alumno. Úsala cuando te pidan apuntar o anotar algo."""
     notas.insert(0, {"hora": datetime.now().strftime("%H:%M:%S"), "texto": texto})
+    guardar_estado()
     resultado = "Nota guardada. Ya se ve en el panel web."
     apuntar("guardar_nota", {"texto": texto}, resultado)
     return resultado
 
 
-# ✏️  EJERCICIO: quita las almohadillas (#) de estas líneas, guarda,
-#     reinicia el servidor (Ctrl+C y otra vez python server.py)
-#     y pídele a Claude: «convierte 250 euros a dólares».
-#
-# @mcp.tool()
-# async def convertir_moneda(cantidad: float, de: str, a: str) -> str:
-#     """Convierte una cantidad entre monedas normales (EUR, USD, GBP...)."""
-#     async with httpx.AsyncClient(timeout=10) as cliente:
-#         r = await cliente.get(f"https://api.frankfurter.dev/v1/latest?amount={cantidad}&from={de.upper()}&to={a.upper()}")
-#     valor = r.json()["rates"][a.upper()]
-#     resultado = f"{cantidad} {de.upper()} = {valor} {a.upper()}"
-#     apuntar("convertir_moneda", {"cantidad": cantidad, "de": de, "a": a}, resultado)
-#     return resultado
+# ✏️  AQUÍ VAN TUS HERRAMIENTAS NUEVAS.
+#     Pídeselas a Claude Code en la terminal, por ejemplo:
+#     «crea una herramienta que convierta euros a dólares».
 
 
-# ─────────────────────────── PANEL WEB ───────────────────────────
+# ─────────────────────────── PANEL Y WEBS ───────────────────────────
 
 
 @mcp.custom_route("/", methods=["GET"])
 async def panel(request: Request) -> FileResponse:
-    return FileResponse(os.path.join(os.path.dirname(__file__), "web", "panel.html"))
+    return FileResponse(WEB / "panel.html")
 
 
 @mcp.custom_route("/api/estado", methods=["GET"])
 async def estado(request: Request) -> JSONResponse:
     herramientas = [{"nombre": h.name, "descripcion": h.description} for h in await mcp.list_tools()]
-    return JSONResponse({"herramientas": herramientas, "llamadas": llamadas, "notas": notas})
+    webs = sorted(f"/web/{p.relative_to(WEB).as_posix()}" for p in WEB.rglob("*.html") if p.name != "panel.html")
+    return JSONResponse({"herramientas": herramientas, "llamadas": llamadas, "notas": notas, "webs": webs})
 
 
 # ─────────────────────────── ARRANQUE ───────────────────────────
+
+# stateless_http=True -> si el servidor se reinicia, Claude no se queda con una sesión rota.
+# host="0.0.0.0"      -> acepta peticiones que llegan desde fuera (Codespaces, túneles...).
+#   Con "127.0.0.1" el SDK sólo admite "localhost" y responde 421 «Invalid Host header».
+app = mcp.streamable_http_app(stateless_http=True, host="0.0.0.0")
+app.mount("/web", StaticFiles(directory=WEB, html=True))  # todo lo de web/ se ve en /web/...
 
 if __name__ == "__main__":
     codespace = os.environ.get("CODESPACE_NAME")
@@ -118,12 +133,12 @@ if __name__ == "__main__":
     base = f"https://{codespace}-{PUERTO}.{dominio}" if codespace else f"http://localhost:{PUERTO}"
     print("\n" + "═" * 64)
     print(f"  Panel web:            {base}/")
+    print(f"  Tus webs:             {base}/web/...")
     print(f"  URL para Claude:      {base}/mcp")
     if codespace:
         print("  ⚠️  El puerto 8000 tiene que estar en PÚBLICO (pestaña PORTS)")
+    print("  🔄 Se reinicia solo al guardar cambios en los .py")
     print("═" * 64 + "\n")
 
-    # host="0.0.0.0" -> acepta peticiones que llegan desde fuera (Codespaces, túneles...).
-    #   Con "127.0.0.1" el SDK sólo admite "localhost" y responde 421 «Invalid Host header».
-    # stateless_http=True -> si reinicias el servidor, Claude no se queda con una sesión rota.
-    mcp.run("streamable-http", host="0.0.0.0", port=PUERTO, stateless_http=True)
+    uvicorn.run("server:app", host="0.0.0.0", port=PUERTO, reload=True,
+                reload_dirs=[str(CARPETA)], access_log=False)

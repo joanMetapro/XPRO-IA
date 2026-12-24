@@ -50,6 +50,9 @@
   .item { border-top: 1px solid var(--borde); padding: 12px 0; }
   .item:first-of-type { border-top: 0; padding-top: 0; }
   .nombre { font: 14px "JetBrains Mono", ui-monospace, monospace; color: #B49BFF; overflow-wrap: anywhere; }
+  a.nombre { display: block; text-decoration: none; }
+  a.nombre:hover { text-decoration: underline; }
+  a.nombre::after { content: " ↗"; color: var(--suave); }
   .desc, .hora { color: var(--suave); font-size: 13px; }
   .resultado { margin-top: 4px; }
   .vacio { color: var(--suave); font-style: italic; font-size: 14px; }
@@ -65,7 +68,7 @@
     <h1>Mi servidor <span class="g">MCP</span></h1>
     <span class="vivo" id="vivo">en directo</span>
   </header>
-  <p class="sub">Esta web y tu servidor MCP viven en el mismo sitio. Cuando Claude use tus herramientas, lo verás aquí al momento.</p>
+  <p class="sub">Tu servidor MCP y tus webs viven en el mismo sitio. Cuando Claude use tus herramientas, lo verás aquí al momento.</p>
 
   <div class="url">
     <span>URL para conectar en Claude:</span>
@@ -78,6 +81,10 @@
       <section>
         <h2>Herramientas</h2>
         <div id="herramientas"><p class="vacio">Cargando…</p></div>
+      </section>
+      <section>
+        <h2>Mis webs</h2>
+        <div id="webs"><p class="vacio">Pídele a Claude Code: «hazme una web que…»</p></div>
       </section>
       <section>
         <h2>Notas de Claude</h2>
@@ -118,7 +125,7 @@
 
   async function refrescar() {
     try {
-      const r = await fetch("/api/estado", { cache: "no-store" });
+      const r = await fetch("/api/estado", { cache: "no-store", signal: AbortSignal.timeout(5000) });
       const d = await r.json();
       document.getElementById("vivo").className = "vivo";
       document.getElementById("vivo").textContent = "en directo";
@@ -126,6 +133,14 @@
       pintar("herramientas", d.herramientas, "Ninguna todavía.", (h) => {
         const i = el("div", "item");
         i.append(el("div", "nombre", h.nombre), el("div", "desc", h.descripcion || ""));
+        return i;
+      });
+
+      pintar("webs", d.webs || [], "Pídele a Claude Code: «hazme una web que…»", (ruta) => {
+        const i = el("div", "item");
+        const a = el("a", "nombre", ruta.replace("/web/", ""));
+        a.href = ruta; a.target = "_blank";
+        i.append(a);
         return i;
       });
 

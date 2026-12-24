@@ -3,14 +3,20 @@ Prueba tu servidor MCP sin Claude: lista las herramientas y llama a una.
 
   python probar.py                                                -> prueba en local
   python probar.py https://TU-CODESPACE-8000.app.github.dev/mcp   -> prueba la URL pública
+  python probar.py convertir_moneda '{"cantidad": 250, "de": "EUR", "a": "USD"}'
+                                                                  -> llama a una herramienta concreta
 """
 
 import asyncio
+import json
 import sys
 
 from mcp import Client
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000/mcp"
+args = sys.argv[1:]
+URL = args.pop(0) if args and args[0].startswith("http") else "http://localhost:8000/mcp"
+HERRAMIENTA = args[0] if args else "precio_cripto"
+ENTRADA = json.loads(args[1]) if len(args) > 1 else ({"simbolo": "BTC"} if not args else {})
 
 
 async def main() -> None:
@@ -20,8 +26,12 @@ async def main() -> None:
         print("\nHerramientas:")
         for h in herramientas.tools:
             print(f"  • {h.name}: {h.description}")
-        resultado = await cliente.call_tool("precio_cripto", {"simbolo": "BTC"})
-        print("\nprecio_cripto(BTC) →", resultado.content[0].text)
+        resultado = await cliente.call_tool(HERRAMIENTA, ENTRADA)
+        texto = " ".join(getattr(c, "text", str(c)) for c in resultado.content)
+        print(f"\n{HERRAMIENTA}({json.dumps(ENTRADA, ensure_ascii=False)}) →", texto)
+        if resultado.is_error:
+            print("\n❌ La herramienta ha dado un error (mira el mensaje de arriba).")
+            sys.exit(1)
     print("\n✅ Tu servidor MCP funciona.")
 
 
@@ -35,12 +45,16 @@ def causa(error: BaseException) -> str:
 
 
 try:
-    asyncio.run(main())
+    asyncio.run(asyncio.wait_for(main(), 30))
 except BaseException as e:  # noqa: BLE001 - queremos un mensaje claro, no una traza
     if isinstance(e, KeyboardInterrupt):
         raise
     texto = causa(e)
+    if isinstance(e, TimeoutError) or "Timeout" in texto:
+        texto = "El servidor no contesta (30 s)."
     print(f"\n❌ No he podido hablar con el servidor.\n   {texto}\n")
+    if "no contesta" in texto:
+        print("   Mira la terminal donde corre python server.py: si sale un error en rojo, hay que arreglar server.py.")
     if "Connect" in texto or "refused" in texto:
         print("   ¿Está arrancado? En otra terminal: python server.py")
     if "401" in texto or "302" in texto or "403" in texto:
