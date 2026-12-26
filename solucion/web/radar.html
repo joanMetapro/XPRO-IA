@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi radar de criptos</title>
+<style>
+  :root { --fondo:#03050F; --tarjeta:#0B1230; --borde:#1E2A55; --texto:#F1EFFF; --suave:#A9AFD6; --acento:#9FDBFF; --sube:#4ADE9C; --baja:#FF8593; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fondo); color:var(--texto); font:16px/1.5 system-ui,sans-serif; }
+  main { max-width:1000px; margin:auto; padding:32px 16px; }
+  h1 { margin:0; font-size:clamp(28px,6vw,42px); }
+  #conexion { color:var(--suave); margin:6px 0 24px; }
+  #tarjetas { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); gap:16px; }
+  .tarjeta { background:var(--tarjeta); border:2px solid var(--borde); border-radius:18px; padding:20px; }
+  .tarjeta.fuera { border-color:var(--baja); }
+  .moneda { color:var(--acento); font-weight:700; font-size:20px; }
+  .precio { font-size:34px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .sube { color:var(--sube); } .baja { color:var(--baja); }
+  .barra { position:relative; height:10px; border-radius:9px; background:#26336B; margin:18px 0 8px; }
+  .punto { position:absolute; top:-4px; width:18px; height:18px; margin-left:-9px; border-radius:50%; background:var(--acento); transition:left .4s; }
+  .fuera .punto { background:var(--baja); }
+  .limites { display:flex; justify-content:space-between; color:var(--suave); font-size:14px; }
+  .estado { margin-top:8px; font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mi radar de criptos</h1>
+  <p id="conexion">Conectando…</p>
+  <div id="tarjetas"></div>
+</main>
+<script>
+const FIJAS = ["BTC", "ETH", "SOL"];
+const precios = {};
+let rangos = {}, ws;
+
+const dinero = n => n.toLocaleString("es-ES", { useGrouping: "always", minimumFractionDigits: 2, maximumFractionDigits: n < 10 ? 4 : 2 }) + " $";
+const monedas = () => [...new Set([...FIJAS, ...Object.keys(rangos)])];
+const poner = (padre, clase, texto) => {
+  const e = document.createElement("div");
+  e.className = clase;
+  e.textContent = texto;
+  padre.append(e);
+  return e;
+};
+
+function pintar() {
+  const caja = document.getElementById("tarjetas");
+  caja.replaceChildren();
+  for (const m of monedas()) {
+    const t = poner(caja, "tarjeta", ""), p = precios[m], r = rangos[m];
+    poner(t, "moneda", m);
+    poner(t, "precio", p ? dinero(p.precio) : "…");
+    if (p) poner(t, p.cambio >= 0 ? "sube" : "baja", `${p.cambio >= 0 ? "▲ +" : "▼ "}${p.cambio.toFixed(2).replace(".", ",")} % en 24 h`);
+    if (!r) continue;
+    const punto = poner(poner(t, "barra", ""), "punto", ""), limites = poner(t, "limites", "");
+    poner(limites, "", dinero(r.minimo));
+    poner(limites, "", dinero(r.maximo));
+    if (!p) continue;
+    const pos = (p.precio - r.minimo) / (r.maximo - r.minimo) * 100;
+    punto.style.left = Math.max(0, Math.min(100, pos)) + "%";
+    const fuera = pos < 0 || pos > 100;
+    t.classList.toggle("fuera", fuera);
+    poner(t, "estado " + (fuera ? "baja" : "sube"), !fuera ? "Dentro del rango" : pos < 0 ? "Fuera, por abajo" : "Fuera, por arriba");
+  }
+}
+
+function conectar() {
+  const estado = document.getElementById("conexion");
+  const este = ws = new WebSocket("wss://ws-feed.exchange.coinbase.com");
+  este.onopen = () => { suscribir(); estado.textContent = "Precios de Coinbase, en directo"; };
+  este.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.type !== "ticker") return;
+    const precio = +d.price, apertura = +d.open_24h;
+    precios[d.product_id.split("-")[0]] = { precio, cambio: (precio - apertura) / apertura * 100 };
+  };
+  este.onclose = () => { estado.textContent = "Sin conexión. Reintentando…"; setTimeout(conectar, 3000); };
+}
+function suscribir() {
+  if (ws.readyState === 1) ws.send(JSON.stringify({ type: "subscribe", product_ids: monedas().map(m => m + "-USD"), channels: ["ticker"] }));
+}
+
+async function leerRangos() {
+  try {
+    const nuevos = await (await fetch("/api/rangos")).json();
+    const antes = monedas().join();
+    rangos = nuevos;
+    if (monedas().join() !== antes) suscribir();
+  } catch {}
+}
+
+leerRangos().then(conectar);
+setInterval(leerRangos, 3000);
+setInterval(pintar, 500);
+</script>
+</body>
+</html>

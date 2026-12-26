@@ -1,125 +1,91 @@
 # 🧠 Crea tu servidor MCP hablando con Claude
 
-En este taller vas a tener **tu propio servidor MCP**, una «caja de herramientas» que Claude puede usar, y **tus propias webs online**. No vas a escribir código: se lo vas a pedir a **Claude Code**, el Claude que trabaja dentro de la terminal y cambia los archivos por ti.
+Aquí **no hay ningún servidor hecho**: lo vas a crear tú, pidiéndoselo en español a **Claude Code**. Acabarás con dos cosas tuyas:
 
-Todo pasa en el navegador. No tienes que instalar nada.
+- un **servidor MCP**, para que Claude consulte precios y vigile rangos;
+- una **web** con esos precios y rangos en tiempo real.
 
----
+Todo pasa en el navegador. Los textos para copiar están también en [PROMPTS.md](PROMPTS.md).
 
-## 0. Antes de empezar
+**Necesitas** una cuenta de GitHub (gratis) y una de Claude **Pro o Max**: Claude Code no funciona con la gratuita.
 
-- Una cuenta de **GitHub** (gratis) con la sesión iniciada.
-- Una cuenta de **Claude Pro o Max**. Claude Code no funciona con la cuenta gratuita.
+## 1. Abre tu codespace
 
-## 1. Abre tu copia
+En la página de la plantilla: **Use this template → Open in a codespace**. Tarda 2-3 minutos.
 
-1. Arriba a la derecha de esta página: **Use this template → Open in a codespace**.
-2. Espera 2-3 minutos mientras se prepara. Cuando veas este README abierto, ya está.
+## 2. Abre Claude Code
 
-## 2. Arranca el servidor
+En la terminal de abajo, escribe `claude`. Elige un tema de colores, entra con tu **cuenta de Claude con suscripción** y pega el código que te da. Si pregunta si confías en la carpeta, di que sí.
 
-En la **terminal** (abajo):
+## 3. Crea el servidor
 
-```bash
-python server.py
+```text
+Crea desde cero mi servidor MCP en server.py. De momento quiero una sola herramienta, precio_cripto: le digo una moneda, como BTC, y me da su precio en dólares y cuánto ha cambiado en 24 horas. Explícame en pocas líneas qué has hecho y cómo lo arranco.
 ```
 
-Verás algo así:
+Te pedirá permiso para crear el archivo: acepta.
 
+## 4. Arráncalo y hazlo público ⚠️
+
+1. Abre una **segunda terminal** con el **+** y escribe `python server.py`. Déjala así: se reinicia sola con cada cambio.
+2. En la pestaña **PORTS**, clic derecho sobre el puerto **8000** → **Port Visibility → Public**. Sin esto, Claude no podrá conectarse.
+
+Vuelve a la terminal de Claude Code:
+
+```text
+Ya está arrancado y el puerto 8000 es público. Prueba la herramienta con BTC y dame la dirección que tengo que poner en Claude.
 ```
-  Panel web:            https://tu-codespace-8000.app.github.dev/
-  Tus webs:             https://tu-codespace-8000.app.github.dev/web/...
-  URL para Claude:      https://tu-codespace-8000.app.github.dev/mcp
+
+## 5. Conéctalo a tu Claude
+
+En **claude.ai**: **Ajustes → Conectores → Añadir conector personalizado**. Nombre: `Mi MCP`. Dirección: la que acaba en **`/mcp`**. En un chat nuevo:
+
+```text
+Usa Mi MCP: ¿a cuánto está Bitcoin?
 ```
 
-Deja esta terminal tranquila: el servidor **se reinicia solo** cada vez que Claude cambia algo.
+## 6. Crea tu web
 
-## 3. Hazlo público ⚠️ (el paso que todo el mundo olvida)
+En Claude Code:
 
-1. Abajo, pestaña **PORTS** (Puertos).
-2. Clic derecho sobre el puerto **8000** → **Port Visibility** → **Public**.
+```text
+Hazme una web con el precio de BTC, ETH y SOL en tiempo real. Una tarjeta por moneda, en verde si sube y en rojo si baja. Que se vea bien en el móvil. Cuando esté, dame el enlace.
+```
 
-Si no lo haces, sólo tú podrás ver tus webs y Claude no podrá conectarse.
+Es una web de verdad: abre el enlace en tu móvil.
 
-## 4. Abre tu panel web
+## 7. Vigila rangos desde Claude
 
-En la pestaña PORTS, pasa el ratón por la dirección del puerto 8000 y pulsa el icono del 🌐 globo. Es **tu web, online**: puedes mandar el enlace a quien quieras y lo verá desde su móvil.
+En Claude Code:
 
-## 5. Abre Claude Code
+```text
+Quiero vigilar rangos desde Claude. Crea dos herramientas: vigilar_rango, con la moneda, el mínimo y el máximo, y dejar_de_vigilar. En la web, enseña dónde está el precio dentro de cada rango y avísame en rojo si se sale, sin recargar la página.
+```
 
-1. Abre una **segunda terminal**: el **+** de la terminal.
-2. Escribe:
+Y en claude.ai, en un **chat nuevo** y con la web a la vista:
 
-   ```bash
-   claude
-   ```
+```text
+Con MetaPro Copiloto IA, mira el rango semanal de ETH. Después ponlo a vigilar en Mi MCP.
+```
 
-3. La primera vez te hará un par de preguntas (el tema de colores: elige cualquiera) y te pedirá iniciar sesión. Elige la opción de **cuenta de Claude con suscripción** (Pro/Max), abre el enlace que te da, acepta y pega en la terminal el código que te muestra.
-4. Si te pregunta si confías en esta carpeta, di que **sí**.
+Sin el Copiloto, dale tú los números: «Con Mi MCP, vigila ETH entre 1.200 y 1.800 dólares».
 
-Ya puedes hablarle en español normal. Claude Code ya sabe cómo está montado tu proyecto: lo tiene explicado en `CLAUDE.md`.
-
-## 6. Pídele tu primera herramienta
-
-Escríbele en Claude Code:
-
-> Crea una herramienta que convierta una cantidad de euros a dólares, o entre otras monedas.
-
-Claude Code te enseñará el cambio y te pedirá permiso para guardarlo: acepta. Cuando acabe, mira tu panel: la herramienta nueva ya sale en la lista.
-
-## 7. Úsala desde claude.ai
-
-1. En **claude.ai**: **Ajustes → Conectores → Añadir conector personalizado**.
-2. Nombre: `Mi MCP`. URL: la que termina en **`/mcp`** (en el panel tienes un botón para copiarla).
-3. Abre un chat nuevo, comprueba que el conector está activado y pídele:
-
-> Convierte 250 euros a dólares, mira a cuánto está BTC y apúntalo todo en mi panel.
-
-Mira tu panel: verás aparecer cada herramienta que usa Claude y la nota que te deja. 🎉
-
-Cada vez que añadas una herramienta nueva, **abre un chat nuevo** en claude.ai para que la vea.
-
-## 8. Ideas para pedirle a Claude Code
-
-**Herramientas nuevas:**
-- «Crea una herramienta que me diga el tiempo que hace en una ciudad.»
-- «Haz una herramienta que me dé el precio de varias criptomonedas a la vez.»
-- «Crea una herramienta que cuente los días que faltan para una fecha.»
-
-**Webs:**
-- «Hazme una web que enseñe el precio de BTC, ETH y SOL y se actualice sola.»
-- «Haz una página de presentación sobre mí, con mi nombre y mis aficiones.»
-- «Cambia los colores de mi panel a tonos verdes.»
-
-Las webs que cree aparecen en tu panel, en **Mis webs**, con su enlace público.
-
-Si algo no sale como querías, díselo tal cual: «no me gusta el color», «da un error», «hazlo más grande»…
-
-## 9. Si algo falla
+## Si algo falla
 
 | Lo que ves | Qué hacer |
 |---|---|
-| `claude: command not found` | El codespace aún se está preparando. Espera un minuto, cierra la terminal y abre otra. |
+| `claude: command not found` | El codespace aún se está preparando. Espera un minuto y abre otra terminal. |
 | Claude Code no te deja entrar | Hace falta una cuenta **Pro o Max**. |
-| Claude no puede conectar o pide iniciar sesión en GitHub | El puerto 8000 está en **privado**: paso 3. |
-| `404 Not Found` | Te falta `/mcp` al final de la URL que le diste a Claude. |
-| claude.ai no ve tu herramienta nueva | Abre un chat nuevo. Si sigue sin verla, quita el conector en Ajustes y vuelve a añadirlo. |
-| El panel dice «servidor apagado» | Mira la primera terminal. Si sale un error en rojo, cópialo y pásaselo a Claude Code: «arregla este error». Si no hay nada corriendo, escribe otra vez `python server.py`. |
-| La URL ya no funciona después de un rato | El codespace se duerme tras 30 min sin uso. Vuelve a abrirlo y repite los pasos 2 y 3. |
+| Claude no conecta, o sale una página de GitHub | El puerto 8000 está en **privado**: paso 4. |
+| `404 Not Found` | Falta `/mcp` al final de la dirección. |
+| claude.ai no ve la herramienta nueva | Abre un chat nuevo. Si sigue igual, quita el conector y vuelve a añadirlo. |
+| Un error en rojo en la segunda terminal | Cópialo y pégaselo a Claude Code: «arregla este error». |
+| La dirección deja de funcionar | El codespace se duerme tras 30 minutos sin uso. Ábrelo y repite el paso 4. |
+| Te has quedado atrás | Al final de [PROMPTS.md](PROMPTS.md) tienes cómo poner la versión terminada. |
 
-## 10. Al terminar
+## Al terminar
 
-- Tu servidor y tus webs son **públicos**: no pongas contraseñas ni claves en ellos.
-- Para el codespace cuando acabes: en github.com/codespaces → **⋯ → Stop codespace**. Las horas gratis de GitHub se gastan sólo mientras está encendido.
+- Tu servidor y tu web son **públicos**: quien tenga la dirección puede verlos y usar tus herramientas. No pongas claves ni datos personales.
+- Páralo en github.com/codespaces → **⋯ → Stop codespace**.
 
----
-
-### ¿Qué hay en esta carpeta?
-
-| Archivo | Para qué sirve |
-|---|---|
-| `server.py` | El servidor MCP (herramientas) y la web, todo en uno. |
-| `web/` | Tus webs. `panel.html` es el panel; las que cree Claude van aquí también. |
-| `CLAUDE.md` | Las instrucciones que lee Claude Code para trabajar en tu proyecto. |
-| `probar.py` | Prueba el servidor sin Claude. |
-| `.devcontainer/` | Prepara el codespace (Python, Claude Code y librerías) al abrirlo. |
+Información educativa, no asesoramiento financiero.

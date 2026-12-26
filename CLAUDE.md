@@ -1,76 +1,105 @@
 # Instrucciones para Claude Code
 
-Este proyecto es la plantilla de un **taller para principiantes**: la persona que te habla está aprendiendo, seguramente nunca ha programado y te pide cosas en español normal. Tu trabajo es crear o cambiar las herramientas de su servidor MCP y sus webs, y que pueda ver el resultado en el navegador.
+Este proyecto es un **taller para principiantes**. La persona que te habla seguramente nunca ha programado. Va a crear **desde cero**, pidiéndotelo en español, un servidor MCP y una web de precios de criptomonedas. Al empezar **no existen `server.py` ni `web/`: los creas tú** cuando te los pida.
 
-## Cómo hablarle
+## Cómo trabajar
 
-- En español, frases cortas, sin jerga. Si usas un término técnico (herramienta, MCP, endpoint…), explícalo en media línea.
-- Haz el cambio directamente: no le pidas que edite código a mano.
-- Al terminar, dile en 2-4 líneas **qué has hecho** y **dónde verlo**: el enlace del panel o de la web, y una frase que puede decirle a Claude en claude.ai para probar la herramienta. Para dar enlaces, usa la URL pública (ver «Direcciones»).
-- Si pide algo que necesita una clave de API, una contraseña o datos personales, explícale que este repositorio y su web son **públicos** y propón una API gratuita sin clave.
+- Habla en español, con frases cortas. Explica cada término técnico en media línea.
+- Haz **solo lo que pide cada mensaje**: el taller va por pasos. No añadas herramientas ni webs por adelantado.
+- Hazlo directamente, sin planes largos ni preguntas si hay una opción razonable. No le pidas que edite código.
+- Al terminar, di en 2-4 líneas qué has hecho, dónde se ve y qué toca ahora.
+- La carpeta `solucion/` es el plan de rescate. **No la leas ni la copies** salvo que la persona te pida la solución.
+- El servidor y la web son **públicos**: nada de claves, contraseñas ni datos personales. Usa solo APIs gratuitas y sin clave.
 
-## Cómo está montado
+## El servidor: `server.py`
 
-- `server.py`: el servidor MCP y la web, en un solo proceso, puerto 8000.
-  - El servidor ya está arrancado en una terminal con `python server.py` y **se reinicia solo** al guardar cualquier `.py`. No lo arranques otra vez ni lo pares: si `localhost:8000` no responde, dile que en su terminal escriba `python server.py`.
-  - `/mcp` es el servidor MCP (lo que se conecta a claude.ai), `/` es el panel y `/web/…` sirve todo lo que haya en la carpeta `web/`.
-- `web/panel.html`: el panel, que se actualiza en directo. Los colores están arriba, en `:root`.
-- `web/`: aquí van las webs nuevas, como `web/mi-web.html`. Salen solas en el panel, en «Mis webs». Hazlas de un solo archivo HTML con el CSS y el JS dentro, sin pasos de compilación, que se vean bien en el móvil.
-- `probar.py`: cliente de prueba (ver «Comprobar»).
-
-## Añadir una herramienta MCP
-
-Va en `server.py`, debajo del comentario `✏️ AQUÍ VAN TUS HERRAMIENTAS NUEVAS`:
+Un solo proceso en el puerto 8000: `/mcp` es el servidor MCP y `/web/…` sirve la carpeta `web/`. Parte de este esqueleto, que está probado, y añade la herramienta que te pidan:
 
 ```python
-@mcp.tool()
-async def convertir_moneda(cantidad: float, de: str, a: str) -> str:
-    """Convierte una cantidad entre monedas normales (EUR, USD, GBP...)."""
-    async with httpx.AsyncClient(timeout=10) as cliente:
-        r = await cliente.get(f"https://api.frankfurter.dev/v1/latest?amount={cantidad}&from={de.upper()}&to={a.upper()}")
-    valor = r.json()["rates"][a.upper()]
-    resultado = f"{cantidad} {de.upper()} = {valor} {a.upper()}"
-    apuntar("convertir_moneda", {"cantidad": cantidad, "de": de, "a": a}, resultado)
-    return resultado
+import os
+from pathlib import Path
+
+import httpx
+import uvicorn
+from mcp.server.mcpserver import MCPServer
+from starlette.requests import Request
+from starlette.responses import JSONResponse, PlainTextResponse, RedirectResponse
+from starlette.staticfiles import StaticFiles
+
+CARPETA = Path(__file__).resolve().parent
+WEB = CARPETA / "web"
+WEB.mkdir(exist_ok=True)
+
+mcp = MCPServer("mi-mcp", instructions="Precios de criptomonedas.")
+
+# ── HERRAMIENTAS ──
+# @mcp.tool() + async def con tipos + docstring + return de un texto legible
+
+# ── WEB ──
+@mcp.custom_route("/", methods=["GET"])
+async def inicio(request: Request):
+    if (WEB / "radar.html").exists():
+        return RedirectResponse("/web/radar.html")
+    return PlainTextResponse("Tu servidor MCP funciona. Para conectarlo a Claude, añade /mcp a esta dirección.")
+
+# ── ARRANQUE ── (esto va siempre al final)
+app = mcp.streamable_http_app(stateless_http=True, host="0.0.0.0")
+app.mount("/web", StaticFiles(directory=WEB, html=True))
+
+if __name__ == "__main__":
+    nombre = os.environ.get("CODESPACE_NAME")
+    dominio = os.environ.get("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "app.github.dev")
+    base = f"https://{nombre}-8000.{dominio}" if nombre else "http://localhost:8000"
+    print(f"\n  Tu web:       {base}/\n  Para Claude:  {base}/mcp\n  Pon el puerto 8000 en PÚBLICO (pestaña PORTS)\n")
+    uvicorn.run("server:app", host="0.0.0.0", port=8000, reload=True, reload_dirs=[str(CARPETA)], access_log=False)
 ```
 
-Reglas:
-- **La librería es `mcp==2.4.1` (v2).** Se usa `MCPServer` (`from mcp.server.mcpserver import MCPServer`), no `FastMCP`. `from mcp.server.fastmcp import …` da error. Muchos ejemplos de internet son de la v1: no los copies.
-- El docstring es lo que lee Claude para decidir cuándo usar la herramienta: que sea concreto y diga qué datos devuelve.
-- Llama a `apuntar(nombre, entrada, resultado)` antes del `return`, para que la llamada salga en el panel.
-- Devuelve un texto legible. Si la API falla, devuelve un mensaje claro en vez de dejar que salte una excepción.
-- Peticiones HTTP con `httpx.AsyncClient(timeout=10)`. Usa APIs **gratuitas y sin clave**. El codespace suele estar en EE. UU.: Binance, por ejemplo, está bloqueada (para precios cripto usa Coinbase, como `precio_cripto`).
-- Si necesita una librería nueva, añádela a `requirements.txt` e instálala con `pip install --user <paquete>`.
+No cambies esto, porque rompe el taller:
+- **La librería es `mcp==2.4.1` (v2):** `MCPServer`, de `mcp.server.mcpserver`. `FastMCP` es de la v1 y da error.
+- `host="0.0.0.0"` y `stateless_http=True`. Sin ellos, Codespaces responde 421 o claude.ai pierde la sesión en cada reinicio.
+- El puerto 8000, la ruta `/mcp` y el arranque con `"server:app"` y `reload=True`.
 
-## Comprobar
+Las librerías ya están instaladas.
 
-Después de cada cambio en una herramienta, espera unos 2 segundos a que el servidor se reinicie y pruébala:
+### Herramientas
+
+- El docstring es lo que lee Claude para decidir cuándo usarla: concreto y diciendo qué devuelve.
+- Pasa el símbolo a mayúsculas y sin espacios. Si la moneda no existe o la API falla, devuelve un mensaje claro, no una excepción.
+- **Precios: Coinbase**, gratis y sin clave. Binance está bloqueada en EE. UU., donde suele estar el codespace.
+  - `GET https://api.exchange.coinbase.com/products/BTC-USD/stats` → `last` (precio) y `open` (hace 24 h), como texto. Cambio = `(last - open) / open * 100`. Si la moneda no existe, responde 404.
+  - Con `httpx.AsyncClient(timeout=10, headers={"User-Agent": "taller-mcp"})`.
+
+### Rangos vigilados (cuando los pida)
+
+- Guárdalos en `.estado.json`, que ya está en `.gitignore`: así sobreviven a los reinicios.
+- `vigilar_rango(simbolo, minimo, maximo)`: comprueba que `0 < minimo < maximo` y que la moneda existe en Coinbase **antes** de guardar. Contesta con el precio de ahora y si está dentro o fuera.
+- `dejar_de_vigilar(simbolo)` lo quita.
+- La web los lee de una ruta nueva, `@mcp.custom_route("/api/rangos", methods=["GET"])`, que devuelve un `JSONResponse`. Va **antes** del bloque de arranque.
+
+## La web: `web/radar.html`
+
+Un solo archivo HTML, con el CSS y el JavaScript dentro y sin librerías. Que se vea bien en el móvil. Fondo `#03050F`, tarjetas `#0B1230`, texto `#F1EFFF`, acento `#9FDBFF`, verde `#4ADE9C` y rojo `#FF8593`.
+
+- **Tiempo real:** el navegador se conecta directamente a Coinbase, sin clave: `new WebSocket("wss://ws-feed.exchange.coinbase.com")`. Al abrir, envía `{"type":"subscribe","product_ids":["BTC-USD","ETH-USD","SOL-USD"],"channels":["ticker"]}`. En los mensajes con `type === "ticker"` usa `product_id`, `price` y `open_24h` (los números llegan como texto).
+- Si se corta, muestra «Sin conexión» y reintenta a los 3 segundos.
+- Llegan muchos mensajes por segundo: guarda el último y repinta cada medio segundo.
+- Números en formato español (`toLocaleString("es-ES")`).
+- Escribe los textos con `textContent`, nunca con `innerHTML`: los rangos los puede mandar cualquiera que tenga la dirección.
+- Con rangos: pide `/api/rangos` cada 3 segundos, suscríbete a las monedas nuevas, dibuja una barra de mínimo a máximo con el precio dentro y márcala en rojo cuando esté fuera.
+
+## Arrancar y comprobar
+
+- **El servidor lo arranca la persona**, no tú: en una **segunda terminal**, `python server.py`. Dile también que ponga el puerto 8000 en público: pestaña PORTS → clic derecho → Port Visibility → Public. Se reinicia solo al guardar un `.py`.
+- Antes de que esté arrancado, comprueba solo `python -m py_compile server.py`.
+- Ya arrancado, espera 3 segundos tras cada cambio y prueba:
 
 ```bash
-python probar.py                                   # lista las herramientas y prueba precio_cripto
-python probar.py convertir_moneda '{"cantidad": 250, "de": "EUR", "a": "USD"}'
+python probar.py                                                          # lista las herramientas y prueba precio_cripto
+python probar.py vigilar_rango '{"simbolo":"ETH","minimo":1,"maximo":2}'  # otra herramienta; luego quita el rango de prueba
+curl -s -o /dev/null -w "%{http_code}" localhost:8000/web/radar.html      # la web: 200
+echo "https://$CODESPACE_NAME-8000.$GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN"   # la dirección pública
 ```
 
-Si `probar.py` dice que el servidor no contesta, casi siempre es un error en `server.py`: compruébalo con `python -m py_compile server.py`, arréglalo y espera 2 segundos. Mientras `server.py` tenga un error, el panel dice «servidor apagado».
-
-Para una web, comprueba que responde: `curl -s -o /dev/null -w "%{http_code}" localhost:8000/web/mi-web.html`.
-
-## Direcciones
-
-En el codespace, la URL pública es `https://$CODESPACE_NAME-8000.$GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN`. Sácala con:
-
-```bash
-echo "https://$CODESPACE_NAME-8000.$GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN"
-```
-
-Sólo funciona desde fuera si el puerto 8000 está en **público** (pestaña PORTS → clic derecho → Port Visibility → Public). Si la persona dice que su enlace no abre o que claude.ai no conecta, lo primero es eso.
-
-Después de añadir o cambiar una herramienta, en claude.ai tiene que **abrir un chat nuevo** para que Claude la vea. Si sigue sin verla, que quite y vuelva a añadir el conector.
-
-## No tocar
-
-Esto está así a propósito; cambiarlo rompe el taller:
-- `host="0.0.0.0"` y `stateless_http=True` en `server.py`. Con `127.0.0.1` el proxy de Codespaces da «421 Invalid Host header». Sin `stateless_http`, claude.ai se queda con una sesión rota en cada reinicio.
-- El puerto 8000 y la ruta `/mcp`.
-- El arranque con `uvicorn.run("server:app", reload=True, …)`: es lo que hace que se reinicie solo.
-- No pongas claves, tokens ni contraseñas en ningún archivo: el repositorio y la web son públicos.
+- Da siempre la **dirección pública**, no `localhost`. Para Claude, con `/mcp` al final.
+- Si su enlace no abre o claude.ai no conecta, casi siempre es el puerto en privado.
+- Tras añadir una herramienta, recuérdale que abra un **chat nuevo** en claude.ai.
